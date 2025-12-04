@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>오르마 통합 관리 시스템</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+  <style>
+    body { font-family: 'Noto Sans KR', system-ui, -apple-system, sans-serif; }
+    .loader { border: 2px solid rgba(255, 255, 255, 0.4); border-top: 2px solid #fff; border-radius: 50%; width: 16px; height: 16px; animation: spin 0.6s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg);} 100% { transform: rotate(360deg);} }
+    .status-pill { @apply px-2 py-1 rounded-full text-xs font-bold; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-9 h-9 bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-xl flex items-center justify-center"><i class="fa-solid fa-check"></i></div>
+        <div class="font-bold">오르마 <span class="text-indigo-600">출석 관리</span></div>
+      </div>
+      <div id="user-chip" class="hidden items-center gap-3 text-sm">
+        <div class="text-right leading-tight">
+          <div id="user-name" class="font-bold"></div>
+          <div id="user-role" class="text-indigo-600"></div>
+        </div>
+        <button id="logout-btn" class="w-9 h-9 rounded-full border border-slate-200 bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-600" title="로그아웃"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl mx-auto w-full px-4 py-6 space-y-6">
+    <section id="login-panel" class="max-w-md mx-auto bg-white rounded-2xl shadow border border-slate-100 p-6 space-y-4">
+      <div class="text-center space-y-1">
+        <h2 class="text-xl font-bold">반갑습니다!</h2>
+        <p class="text-slate-500 text-sm">부여받은 계정으로 로그인하세요.</p>
+      </div>
+      <input id="login-id" class="w-full px-3 py-2 border rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500" placeholder="아이디" />
+      <input id="login-pw" type="password" class="w-full px-3 py-2 border rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500" placeholder="비밀번호" />
+      <button id="login-btn" class="w-full bg-indigo-600 text-white py-3 rounded-lg font-bold hover:bg-indigo-700 flex items-center justify-center gap-2">
+        <span>로그인하기</span><span class="loader hidden" id="login-loader"></span>
+      </button>
+      <p id="login-error" class="text-rose-600 text-sm hidden"></p>
+    </section>
+
+    <section id="teacher-app" class="hidden space-y-6">
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end">
+        <div>
+          <label class="text-sm font-semibold text-slate-600">날짜</label>
+          <input type="date" id="attendance-date" class="w-full mt-1 px-3 py-2 border rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="text-sm font-semibold text-slate-600">지점</label>
+          <select id="branch-select" class="w-full mt-1 px-3 py-2 border rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"></select>
+        </div>
+        <div>
+          <label class="text-sm font-semibold text-slate-600">수업</label>
+          <select id="class-select" class="w-full mt-1 px-3 py-2 border rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500"></select>
+        </div>
+        <button id="save-btn" class="h-11 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-floppy-disk"></i><span>출석 저장</span><span class="loader hidden" id="save-loader"></span>
+        </button>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div class="font-bold">학생 출석</div>
+          <div class="flex items-center gap-2 text-xs text-slate-500">
+            <span class="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold">출석</span>
+            <span class="px-2 py-1 rounded-full bg-rose-100 text-rose-700 font-bold">결석</span>
+            <span class="px-2 py-1 rounded-full bg-amber-100 text-amber-700 font-bold">보충</span>
+            <span class="px-2 py-1 rounded-full bg-slate-100 text-slate-700 font-bold">휴강</span>
+          </div>
+        </div>
+        <div id="student-empty" class="text-center text-slate-400 py-10">수업을 먼저 선택하세요.</div>
+        <ul id="student-list" class="grid md:grid-cols-2 gap-3"></ul>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+        <div class="flex items-center justify-between">
+          <div class="font-bold">출결 조회</div>
+          <div class="space-x-2 text-sm">
+            <button class="filter-btn px-3 py-1 rounded-lg border border-slate-200" data-month="1">1개월</button>
+            <button class="filter-btn px-3 py-1 rounded-lg border border-slate-200" data-month="3">3개월</button>
+            <button class="filter-btn px-3 py-1 rounded-lg border border-slate-200" data-month="6">6개월</button>
+          </div>
+        </div>
+        <div id="history-loading" class="hidden py-6 text-center text-slate-500"><span class="loader align-middle mr-2 border-t-indigo-500"></span>불러오는 중...</div>
+        <div id="history-table" class="overflow-x-auto mt-3"></div>
+      </div>
+    </section>
+
+    <section id="director-app" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold">관리자 대시보드</h3>
+        <button id="refresh-director" class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-indigo-50 text-sm font-bold text-indigo-600"><i class="fa-solid fa-rotate"></i> 새로고침</button>
+      </div>
+      <div class="grid md:grid-cols-3 gap-3">
+        <div class="bg-white border border-slate-200 rounded-xl p-4"><div class="text-xs text-slate-500">이번 달 예상 수입</div><div id="dash-revenue" class="text-2xl font-bold mt-1">0원</div></div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4"><div class="text-xs text-slate-500">예상 강사료</div><div id="dash-salary-total" class="text-2xl font-bold text-indigo-600 mt-1">0원</div></div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4"><div class="text-xs text-slate-500">전체 재원생</div><div id="dash-total-student" class="text-2xl font-bold mt-1">0명</div></div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 font-bold">학생 납부 및 출결</div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase"><tr><th class="px-4 py-2 text-left">학생</th><th class="px-4 py-2">납부 예정일</th><th class="px-4 py-2">최근 출결</th><th class="px-4 py-2">관리</th></tr></thead>
+            <tbody id="payment-list" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+        <div class="font-bold mb-3">이번 달 강사료 정산</div>
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500 text-xs uppercase"><tr><th class="px-4 py-2 text-left">강사명</th><th class="px-4 py-2">수업횟수</th><th class="px-4 py-2 text-right">지급액</th></tr></thead>
+          <tbody id="salary-list" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-full shadow-lg opacity-0 pointer-events-none transition">저장되었습니다.</div>
+
+  <script>
+    if (typeof google === 'undefined') {
+      window.google = { script: { run: { withSuccessHandler: (cb) => ({ login: (id, pw) => cb({ success: true, name: id, role: id === 'master' ? 'director' : 'teacher', structure: { '신안점': ['수학A', '수학B'] } }), getStudentList: (b,c,d) => cb([{ id: '1', name: '김철수', school: '한국고', status: '출석' }]), saveAttendance: (d) => cb({ success: true }), getAttendanceHistory: (t,m) => cb({ success: true, data: [] }), getDirectorData: () => cb({ success: true, students: [], salaries: [] }), registerPayment: () => cb({ success: true }) }) } } };
+    }
+
+    const state = { students: [], structure: {}, user: null };
+
+    document.getElementById('login-btn').onclick = attemptLogin;
+    document.getElementById('logout-btn').onclick = logout;
+    document.getElementById('save-btn').onclick = submitAttendance;
+    document.querySelectorAll('.filter-btn').forEach(btn => btn.onclick = () => loadHistory(Number(btn.dataset.month)));
+    document.getElementById('refresh-director').onclick = refreshDirectorData;
+
+    window.onload = () => {
+      const today = new Date().toISOString().slice(0,10);
+      document.getElementById('attendance-date').value = today;
+    };
+
+    function attemptLogin() {
+      const id = document.getElementById('login-id').value;
+      const pw = document.getElementById('login-pw').value;
+      setLoading('login', true);
+      google.script.run.withSuccessHandler(handleLogin).login(id, pw);
+    }
+
+    function handleLogin(res) {
+      setLoading('login', false);
+      const err = document.getElementById('login-error');
+      if (!res.success) { err.textContent = res.message || '로그인 실패'; err.classList.remove('hidden'); return; }
+      err.classList.add('hidden');
+      state.user = res;
+      state.structure = res.structure || {};
+      document.getElementById('user-chip').classList.remove('hidden');
+      document.getElementById('user-name').textContent = res.name;
+      document.getElementById('user-role').textContent = res.role === 'director' ? '원장님 모드' : '강사 모드';
+      document.getElementById('login-panel').classList.add('hidden');
+      document.getElementById('branch-select').innerHTML = '<option value="">지점 선택</option>' + Object.keys(state.structure).map(b => `<option>${b}</option>`).join('');
+      if (res.role === 'director') {
+        document.getElementById('director-app').classList.remove('hidden');
+        refreshDirectorData();
+      } else {
+        document.getElementById('teacher-app').classList.remove('hidden');
+      }
+      bindTeacherDropdowns();
+    }
+
+    function bindTeacherDropdowns() {
+      document.getElementById('branch-select').onchange = () => {
+        const branch = document.getElementById('branch-select').value;
+        const classes = state.structure[branch] || [];
+        document.getElementById('class-select').innerHTML = '<option value="">수업 선택</option>' + classes.map(c => `<option>${c}</option>`).join('');
+        document.getElementById('student-list').innerHTML = '';
+        toggleStudentEmpty(true);
+      };
+      document.getElementById('class-select').onchange = loadStudents;
+    }
+
+    function loadStudents() {
+      const branch = document.getElementById('branch-select').value;
+      const cls = document.getElementById('class-select').value;
+      const date = document.getElementById('attendance-date').value;
+      if (!branch || !cls || !date) return;
+      toggleStudentEmpty(false);
+      google.script.run.withSuccessHandler(renderStudents).getStudentList(branch, cls, date);
+    }
+
+    function renderStudents(list) {
+      state.students = list || [];
+      const wrap = document.getElementById('student-list');
+      wrap.innerHTML = '';
+      if (!state.students.length) { toggleStudentEmpty(true); return; }
+      state.students.forEach((s, i) => {
+        const statuses = ['출석','결석','보충','휴강'];
+        const buttons = statuses.map(st => `<button data-status="${st}" class="status-btn px-3 py-2 rounded-lg border ${s.status === st ? activeClass(st) : 'bg-slate-50 text-slate-500'}" data-index="${i}">${st}</button>`).join('');
+        wrap.insertAdjacentHTML('beforeend', `<li class="border rounded-xl p-3 flex items-center justify-between gap-2"><div><div class="font-bold">${s.name}</div><div class="text-xs text-slate-500">${s.school || ''}</div></div><div class="grid grid-cols-2 gap-2 text-xs">${buttons}</div></li>`);
+      });
+      wrap.querySelectorAll('.status-btn').forEach(btn => btn.onclick = () => setStatus(btn.dataset.index, btn.dataset.status));
+    }
+
+    function activeClass(status) {
+      const map = { '출석': 'bg-emerald-100 text-emerald-700 border-emerald-200 font-bold', '결석': 'bg-rose-100 text-rose-700 border-rose-200 font-bold', '보충': 'bg-amber-100 text-amber-700 border-amber-200 font-bold', '휴강': 'bg-slate-100 text-slate-700 border-slate-200 font-bold' };
+      return map[status] || 'bg-slate-50';
+    }
+
+    function setStatus(idx, status) {
+      state.students[idx].status = status;
+      renderStudents(state.students);
+    }
+
+    function toggleStudentEmpty(show) {
+      document.getElementById('student-empty').classList.toggle('hidden', !show);
+    }
+
+    function submitAttendance() {
+      if (!state.students.length) return toast('학생 명단이 없습니다.');
+      const payload = {
+        date: document.getElementById('attendance-date').value,
+        branch: document.getElementById('branch-select').value,
+        className: document.getElementById('class-select').value,
+        teacher: state.user?.name,
+        students: state.students
+      };
+      setLoading('save', true);
+      google.script.run.withSuccessHandler(res => {
+        setLoading('save', false);
+        if (!res.success) return toast(res.message || '저장 실패');
+        toast('출석이 저장되었습니다.');
+      }).saveAttendance(payload);
+    }
+
+    function loadHistory(months) {
+      document.getElementById('history-loading').classList.remove('hidden');
+      google.script.run.withSuccessHandler(renderHistory).getAttendanceHistory(state.user?.name, months);
+    }
+
+    function renderHistory(res) {
+      document.getElementById('history-loading').classList.add('hidden');
+      if (!res.success) { toast(res.message || '출결을 불러오지 못했습니다.'); return; }
+      const data = res.data || [];
+      if (!data.length) { document.getElementById('history-table').innerHTML = '<div class="text-center text-slate-400 py-4">기록이 없습니다.</div>'; return; }
+      const dates = [...new Set(data.map(i => i.date))].sort();
+      const students = {};
+      data.forEach(i => { if (!students[i.name]) students[i.name] = {}; students[i.name][i.date] = i.status; });
+      let html = '<table class="min-w-full text-sm"><thead class="bg-slate-50 text-xs text-slate-500 uppercase"><tr><th class="px-3 py-2 text-left">학생</th>' + dates.map(d => `<th class="px-3 py-2 text-center">${d.slice(5)}</th>`).join('') + '</tr></thead><tbody class="divide-y divide-slate-100">';
+      Object.keys(students).forEach(name => {
+        html += `<tr><td class="px-3 py-2 font-bold">${name}</td>`;
+        dates.forEach(d => {
+          const st = students[name][d];
+          const icon = st === '출석' ? '🟢' : st ? '🔴' : '-';
+          html += `<td class="px-3 py-2 text-center">${icon}</td>`;
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+      document.getElementById('history-table').innerHTML = html;
+    }
+
+    function refreshDirectorData() {
+      google.script.run.withSuccessHandler(renderDirectorDashboard).getDirectorData();
+    }
+
+    function renderDirectorDashboard(res) {
+      if (!res.success) { toast(res.message || '데이터를 불러오지 못했습니다.'); return; }
+      const students = res.students || [];
+      document.getElementById('dash-total-student').textContent = `${students.length}명`;
+      document.getElementById('dash-revenue').textContent = `${students.reduce((a,c)=>a+(c.tuition||0),0).toLocaleString()}원`;
+      document.getElementById('dash-salary-total').textContent = `${(res.salaries||[]).reduce((a,c)=>a+(c.amount||0),0).toLocaleString()}원`;
+
+      const paymentList = document.getElementById('payment-list');
+      paymentList.innerHTML = '';
+      students.forEach(s => {
+        const badge = s.dDay < 0 ? `<span class="px-2 py-1 rounded bg-rose-100 text-rose-700 text-xs font-bold">D+${Math.abs(s.dDay)}</span>` : `<span class="px-2 py-1 rounded bg-emerald-100 text-emerald-700 text-xs font-bold">D-${s.dDay}</span>`;
+        const att = (s.recentAtt || []).map(st => st === '출석' ? '🟢' : '🔴').join(' ');
+        paymentList.insertAdjacentHTML('beforeend', `<tr><td class="px-4 py-3"><div class="font-bold">${s.name}</div><div class="text-xs text-slate-500">${s.className}</div></td><td class="px-4 py-3 text-sm">${s.dueDate} ${badge}</td><td class="px-4 py-3 text-sm">${att}</td><td class="px-4 py-3 text-right"><button class="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold" data-id="${s.id}">납부 처리</button></td></tr>`);
+      });
+      paymentList.querySelectorAll('button').forEach(btn => btn.onclick = () => processPayment(btn.dataset.id));
+
+      const salaryList = document.getElementById('salary-list');
+      salaryList.innerHTML = '';
+      (res.salaries || []).forEach(s => {
+        salaryList.insertAdjacentHTML('beforeend', `<tr><td class="px-4 py-2">${s.name}</td><td class="px-4 py-2">${s.count}회</td><td class="px-4 py-2 text-right font-bold">${s.amount.toLocaleString()}원</td></tr>`);
+      });
+    }
+
+    function processPayment(id) {
+      if (!confirm('오늘 날짜로 납부 처리하시겠습니까?')) return;
+      const today = new Date().toISOString().slice(0,10);
+      const student = (state.students || []).find(s => s.id === id);
+      google.script.run.withSuccessHandler(res => {
+        if (!res.success) return toast(res.message || '납부 처리 실패');
+        toast('납부 처리 완료');
+        refreshDirectorData();
+      }).registerPayment(id, today, student?.tuition || 0, '현금');
+    }
+
+    function setLoading(target, on) {
+      if (target === 'login') {
+        document.getElementById('login-btn').disabled = on;
+        document.getElementById('login-loader').classList.toggle('hidden', !on);
+      } else if (target === 'save') {
+        document.getElementById('save-btn').disabled = on;
+        document.getElementById('save-loader').classList.toggle('hidden', !on);
+      }
+    }
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      setTimeout(() => t.classList.add('opacity-0'), 2000);
+    }
+
+    function logout() {
+      if (!confirm('로그아웃 하시겠습니까?')) return;
+      location.reload();
+    }
+  </script>
+</body>
+</html>
